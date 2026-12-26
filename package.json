@@ -1,0 +1,18 @@
+{
+  "name": "sentry-agent-traceclinic",
+  "version": "1.0.0",
+  "description": "TraceClinic // LedgerHawk Agent — DEV.to Sentry Agent Tracing Challenge ($3,000): Real @sentry/node AI Agent Monitoring (gen_ai.invoke_agent, gen_ai.chat, gen_ai.execute_tool, Sentry.setConversationId) catching a 85.6% token snowball, 4x silent HTTP-200 tool retry storm, and $140 multi-turn refund drift.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@sentry/node": "^11.29.0"
+  },
+  "scripts": {
+    "start": "node server/index.mjs",
+    "test": "node --test tests/traceclinic.test.mjs",
+    "trace:run": "node server/cli_trace.mjs"
+  }
+}
