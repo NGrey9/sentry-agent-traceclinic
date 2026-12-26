@@ -24,20 +24,32 @@ export function validateSentryDsn(rawDsn) {
   if (host !== 'sentry.io' && !host.endsWith('.sentry.io')) {
     throw new Error('SENTRY_DSN host must be sentry.io or *.sentry.io');
   }
-  if (!/^\/\d+$/.test(parsed.pathname)) {
-    throw new Error('SENTRY_DSN path must be a numeric project ID (e.g. /4501234567890)');
+  if (parsed.port && parsed.port !== '443') {
+    throw new Error('SENTRY_DSN must use standard HTTPS port 443');
+  }
+  if (parsed.search || parsed.hash) {
+    throw new Error('SENTRY_DSN must not contain query parameters or hash fragments');
+  }
+  if (!/^\/[1-9]\d*$/.test(parsed.pathname)) {
+    throw new Error('SENTRY_DSN path must be a positive numeric project ID (e.g. /4501234567890)');
   }
   return parsed.toString();
+}
+
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 export function redactDsn(msg, dsn) {
   let out = String(msg || '');
   const clean = String(dsn || '').trim();
   if (clean.length >= 8) {
-    out = out.split(clean).join('[REDACTED_DSN]');
+    out = out.replace(new RegExp(escapeRegExp(clean), 'gi'), '[REDACTED_DSN]');
     try {
       const u = new URL(clean);
-      if (u.username) out = out.split(u.username).join('[REDACTED_KEY]');
+      if (u.username) {
+        out = out.replace(new RegExp(escapeRegExp(u.username), 'gi'), '[REDACTED_KEY]');
+      }
     } catch {}
   }
   return out;
@@ -69,6 +81,9 @@ export async function runInstrumentedTrace({
   }
 
   if (initializedDsn !== safeDsn) {
+    if (initializedDsn) {
+      await Sentry.close(2000).catch(() => {});
+    }
     Sentry.init({
       dsn: safeDsn,
       tracesSampleRate: 1.0,

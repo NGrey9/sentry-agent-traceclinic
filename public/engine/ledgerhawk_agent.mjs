@@ -89,7 +89,7 @@ function makeHexId(seedNum, len) {
   while (out.length < len) {
     x = Math.imul(x ^ (x >>> 15), 2246822519) >>> 0;
     x = Math.imul(x ^ (x >>> 13), 3266489917) >>> 0;
-    out += (x ^ (x >>> 16)).toString(16).padStart(8, '0');
+    out += ((x ^ (x >>> 16)) >>> 0).toString(16).padStart(8, '0');
   }
   return out.slice(0, len);
 }
@@ -555,7 +555,7 @@ export async function runLedgerHawkConversation({
         view: 'AI Models & Conversations',
         impact: `${totalInputTokens.toLocaleString()} input tokens burned across 3 turns`,
         rootCause: 'fetch_billing_ledger appended all 48 raw JSON invoice rows into persistent prompt memory, compounding across every retry and follow-up turn.',
-        fix: 'Compact server-side projection returns only the disputed invoice + active credit memos (~90% smaller payload).',
+        fix: 'Compact server-side projection returns only the disputed invoice + active credit memos (~98.1% smaller payload: 20,505 B → 390 B).',
       },
       {
         id: 'BUG-02',

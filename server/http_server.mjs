@@ -116,7 +116,8 @@ function readJsonBody(req, maxBytes = MAX_BODY_BYTES) {
 
 function guardApiPost(req, res) {
   const ct = String(req.headers['content-type'] || '').toLowerCase();
-  if (!ct.startsWith('application/json')) {
+  const mime = ct.split(';')[0].trim();
+  if (mime !== 'application/json') {
     sendJson(res, 415, { error: 'Content-Type must be application/json' });
     req.resume();
     return false;
@@ -198,7 +199,7 @@ export function createAppServer({ publicDir = DEFAULT_PUBLIC, env = process.env 
             ? body.conversationId
             : `conv_dispute_8841`;
 
-        const sendLive = Boolean(body.sendLive);
+        const sendLive = body.sendLive === true;
         const runEnv = sendLive ? env : { ...env, SENTRY_DSN: '' };
         try {
           if (requestedMode === 'both') {

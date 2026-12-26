@@ -193,7 +193,7 @@ function renderAll() {
         <div class="diff-kv"><span>Input Tokens (3 Turns)</span><b class="crimson">${esc(b.totalInputTokens.toLocaleString())} tok</b></div>
         <div class="diff-kv"><span>LLM + Tool Spans</span><b>${esc(b.llmCallCount)} chat · ${esc(b.toolCallCount)} tools</b></div>
         <div class="diff-kv"><span>Silent HTTP-200 Retries</span><b class="crimson">${esc(b.silentToolRetries)} wasted loops</b></div>
-        <div class="diff-kv"><span>Issued Refund</span><b class="crimson">$${esc(b.refundUsd.toFixed(2))} (+$140 leak)</b></div>
+        <div class="diff-kv"><span>Issued Refund</span><b class="crimson">$${esc(b.refundUsd.toFixed(2))} (+$${esc(b.financialDriftUsd.toFixed(0))} leak)</b></div>
       </div>
       <div class="diff-card fixed">
         <div class="diff-head"><span class="teal">AFTER · FIXED v2</span><span class="teal">INVARIANT PASS</span></div>
@@ -258,7 +258,9 @@ function renderAll() {
   }
 
   // Conversations Thread
-  dom.convIdReadout.textContent = `gen_ai.conversation.id: ${run.conversationId}`;
+  dom.convIdReadout.textContent = isDiff
+    ? `gen_ai.conversation.id: ${run.conversationId} (BUGGY v1)`
+    : `gen_ai.conversation.id: ${run.conversationId}`;
   dom.convTurnsList.innerHTML = (run.turns || [])
     .map(
       (t) => `<div class="turn-item">

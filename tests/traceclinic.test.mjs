@@ -177,3 +177,54 @@ test('6. Static path resolver and HTTP server enforce traversal, // -> 400, CSRF
     await closed;
   }
 });
+
+test('7. v2 regressions: strict unsigned OTel hex traceId/spanId, strict MIME 415, boolean sendLive, and strict DSN/redaction', async () => {
+  // 1. All traceId (32 hex) and spanId/parentSpanId (16 hex) are valid unsigned OTel hex across both modes
+  for (const mode of ['v1_buggy', 'v2_fixed']) {
+    const run = await runLedgerHawkConversation({ mode });
+    assert.match(run.traceId, /^[0-9a-f]{32}$/, `Invalid traceId in ${mode}: ${run.traceId}`);
+    for (const sp of run.spans) {
+      assert.match(sp.traceId, /^[0-9a-f]{32}$/);
+      assert.match(sp.spanId, /^[0-9a-f]{16}$/, `Invalid spanId in ${mode}: ${sp.spanId}`);
+      if (sp.parentSpanId !== null) {
+        assert.match(sp.parentSpanId, /^[0-9a-f]{16}$/, `Invalid parentSpanId in ${mode}: ${sp.parentSpanId}`);
+      }
+    }
+  }
+
+  // 2. Strict DSN rejects /0, non-443 port, query, hash, and redacts case-insensitively
+  assert.throws(() => validateSentryDsn('https://abcdef0123456789abcdef0123456789@o1.ingest.sentry.io/0'));
+  assert.throws(() => validateSentryDsn('https://abcdef0123456789abcdef0123456789@o1.ingest.sentry.io:8443/123'));
+  assert.throws(() => validateSentryDsn('https://abcdef0123456789abcdef0123456789@o1.ingest.sentry.io/123?foo=bar'));
+  assert.throws(() => validateSentryDsn('https://abcdef0123456789abcdef0123456789@o1.ingest.sentry.io/123#frag'));
+  const upperDsn = 'https://ABCDEF0123456789ABCDEF0123456789@o1.ingest.sentry.io/123';
+  const redacted = redactDsn('error key abcdef0123456789abcdef0123456789 failed', upperDsn);
+  assert.ok(!redacted.toLowerCase().includes('abcdef0123456789abcdef0123456789'));
+
+  // 3. Exact MIME check blocks application/json-evil (415) and string sendLive:"false" stays in preview (200 even with invalid DSN)
+  const server = createAppServer({ env: { SENTRY_DSN: 'not-a-valid-dsn' } });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address();
+  const base = `http://127.0.0.1:${port}`;
+  try {
+    const evilMime = await fetch(`${base}/api/traces/run`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json-evil' },
+      body: JSON.stringify({ mode: 'both' }),
+    });
+    assert.equal(evilMime.status, 415);
+
+    const strFalse = await fetch(`${base}/api/traces/run`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json; charset=utf-8' },
+      body: JSON.stringify({ mode: 'v2_fixed', sendLive: 'false' }),
+    });
+    assert.equal(strFalse.status, 200);
+    const body = await strFalse.json();
+    assert.equal(body.run.sentryExport.sentToSentry, false);
+  } finally {
+    const closed = new Promise((r) => server.close(r));
+    server.closeAllConnections?.();
+    await closed;
+  }
+});
